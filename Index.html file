@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+<title>ULTIMATE FIGHTER: RISE OF LEGENDS</title>
+<style>
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; touch-action: none; }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #090b10; color: #f4f6fb; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+  #canvas-wrap { position: fixed; inset: 0; }
+  #hud { position: fixed; inset: 0; pointer-events: none; display: none; flex-direction: column; justify-content: space-between; padding: 12px 16px; }
+  .top-bar { display: flex; align-items: center; gap: 12px; }
+  .fighter-hud { flex: 1; }
+  .name-row { display: flex; justify-content: space-between; font-weight: 800; font-size: 13px; letter-spacing: .06em; margin-bottom: 4px; text-shadow: 0 2px 6px #000; }
+  .bar { height: 14px; background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.25); border-radius: 4px; overflow: hidden; position: relative; }
+  .hp { height: 100%; width: 100%; background: linear-gradient(90deg, #ff3b30, #ff9500); transition: width .08s linear; }
+  .hp.p2 { margin-left: auto; background: linear-gradient(270deg, #ff3b30, #ff9500); }
+  .en { height: 6px; margin-top: 4px; background: rgba(255,255,255,.12); border-radius: 3px; overflow: hidden; }
+  .en > i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, #00d2ff, #7b61ff); }
+  .center-hud { text-align: center; min-width: 96px; }
+  .timer { font-size: 26px; font-weight: 900; text-shadow: 0 2px 10px #000; }
+  .hud-controls { pointer-events: auto; display: flex; gap: 6px; justify-content: center; margin-top: 4px; }
+  .mini-btn { background: rgba(15,20,32,.8); color: #fff; border: 1px solid rgba(255,255,255,.22); border-radius: 6px; padding: 4px 8px; font-size: 11px; font-weight: 700; cursor: pointer; }
+  .announce { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; pointer-events: none; font-size: clamp(32px, 7vw, 68px); font-weight: 900; letter-spacing: .12em; text-shadow: 0 6px 28px rgba(0,0,0,.9); }
+  .touch-layer { display: flex; justify-content: space-between; align-items: flex-end; width: 100%; pointer-events: none; }
+  .joy-zone { width: 126px; height: 126px; border-radius: 50%; background: rgba(255,255,255,.08); border: 2px solid rgba(255,255,255,.22); position: relative; pointer-events: auto; }
+  .joy-knob { width: 52px; height: 52px; border-radius: 50%; background: rgba(255,255,255,.35); position: absolute; left: 37px; top: 37px; }
+  .btn-pad { display: grid; grid-template-columns: repeat(4, 62px); gap: 8px; pointer-events: auto; }
+  .act { height: 56px; border-radius: 12px; border: 1px solid rgba(255,255,255,.25); background: rgba(18,24,38,.82); color: #fff; font-weight: 800; font-size: 11px; cursor: pointer; }
+  .act.sp { border-color: #38bdf8; }
+  .act.ult { border-color: #f59e0b; background: rgba(120,53,15,.85); }
+  .overlay { position: fixed; inset: 0; background: rgba(7,10,18,.92); display: flex; align-items: center; justify-content: center; padding: 18px; overflow-y: auto; }
+  .panel { width: min(920px, 100%); background: #121826; border: 1px solid rgba(255,255,255,.14); border-radius: 14px; padding: 20px; }
+  h1 { margin: 0 0 6px; font-size: 24px; letter-spacing: .06em; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+  .chip { padding: 8px 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,.18); background: #1b2438; color: #fff; font-weight: 700; font-size: 12px; cursor: pointer; }
+  .chip.active { background: #2563eb; border-color: #60a5fa; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; max-height: 240px; overflow-y: auto; }
+  .card { padding: 10px; border-radius: 10px; background: #171f31; border: 1px solid rgba(255,255,255,.12); cursor: pointer; font-size: 12px; }
+  .card.sel { border-color: #f59e0b; background: #262018; }
+  .card.locked { opacity: .55; }
+  .primary { padding: 12px 22px; border-radius: 10px; border: 0; background: linear-gradient(90deg, #f97316, #ef4444); color: #fff; font-weight: 900; font-size: 14px; cursor: pointer; }
+  .meta { display: flex; justify-content: space-between; font-size: 12px; color: #9fb0cc; }
+</style>
+</head>
+<body>
+<div id="canvas-wrap"></div>
+
+<div id="hud">
+  <div class="top-bar">
+    <div class="fighter-hud">
+      <div class="name-row"><span id="p1-name">KENJI</span><span id="p1-combo"></span></div>
+      <div class="bar"><div class="hp" id="p1-hp"></div></div>
+      <div class="en"><i id="p1-en"></i></div>
+    </div>
+    <div class="center-hud">
+      <div class="timer" id="timer">99</div>
+      <div class="hud-controls">
+        <button class="mini-btn" id="ai-toggle">AI: NORMAL</button>
+        <button class="mini-btn" id="pause-btn">PAUSE</button>
+      </div>
+    </div>
+    <div class="fighter-hud">
+      <div class="name-row"><span id="p2-combo"></span><span id="p2-name">BRUTUS</span></div>
+      <div class="bar"><div class="hp p2" id="p2-hp"></div></div>
+      <div class="en"><i id="p2-en"></i></div>
+    </div>
+  </div>
+
+  <div class="touch-layer">
+    <div class="joy-zone" id="joy"><div class="joy-knob" id="joy-knob"></div></div>
+    <div class="btn-pad">
+      <button class="act" data-act="punch">PUNCH</button>
+      <button class="act" data-act="kick">KICK</button>
+      <button class="act sp" data-act="special">SPECIAL</button>
+      <button class="act ult" data-act="ultimate">ULTIMATE</button>
+      <button class="act" data-act="block">BLOCK</button>
+      <button class="act" data-act="dodge">DODGE</button>
+      <button class="act" data-act="jump">JUMP</button>
+      <button class="act" data-act="throw">THROW</button>
+    </div>
+  </div>
+</div>
+
+<div class="announce" id="announce"></div>
+
+<div class="overlay" id="menu">
+  <div class="panel">
+    <div class="meta">
+      <h1>ULTIMATE FIGHTER: RISE OF LEGENDS</h1>
+      <div>Coins: <strong id="coins-disp">0</strong> · Wins: <strong id="wins-disp">0</strong></div>
+    </div>
+    <div class="row" id="mode-row"></div>
+    <div class="row" id="arena-row"></div>
+    <div class="meta"><span>Select Fighter (Tap locked to unlock with coins)</span><span id="stage-info"></span></div>
+    <div class="grid" id="roster-grid"></div>
+    <div class="row" style="justify-content:space-between;align-items:center;margin-top:16px">
+      <div class="row" style="margin:0">
+        <button class="chip" id="upg-atk">Upgrade ATK (100)</button>
+        <button class="chip" id="upg-hp">Upgrade HP (100)</button>
+        <button class="chip" id="skin-btn">Toggle Skin</button>
+      </div>
+      <button class="primary" id="start-btn">FIGHT</button>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'https://unpkg.com/three@0.169.0/build/three.module.js';
+
+const FIGHTERS = [
+  { id:'kenji',   name:'Kenji',   style:'Martial Master', color:0x38bdf8, cost:0,   atk:1.05, spd:1.05 },
+  { id:'brutus',  name:'Brutus',  style:'Heavyweight',    color:0xef4444, cost:0,   atk:1.30, spd:0.85 },
+  { id:'viper',   name:'Viper',   style:'Kickboxer',      color:0x22c55e, cost:150, atk:1.00, spd:1.22 },
+  { id:'kage',    name:'Kage',    style:'Ninja',          color:0x64748b, cost:200, atk:1.08, spd:1.28 },
+  { id:'jax',     name:'Jax',     style:'Street',         color:0xf97316, cost:150, atk:1.12, spd:1.08 },
+  { id:'volt',    name:'Volt',    style:'Lightning',      color:0xfacc15, cost:300, atk:1.15, spd:1.20 },
+  { id:'ignis',   name:'Ignis',   style:'Fire',           color:0xff5722, cost:300, atk:1.22, spd:1.02 },
+  { id:'glacia',  name:'Glacia',  style:'Ice',            color:0x67e8f9, cost:300, atk:1.12, spd:1.04 },
+  { id:'ronin',   name:'Ronin',   style:'Sword',          color:0xe2e8f0, cost:400, atk:1.26, spd:1.10 },
+  { id:'apollo',  name:'Apollo',  style:'Boxer',          color:0xf43f5e, cost:250, atk:1.18, spd:1.12 },
+  { id:'umbra',   name:'Umbra',   style:'Shadow',         color:0xa855f7, cost:450, atk:1.24, spd:1.18 },
+  { id:'malakor', name:'Malakor', style:'Final Boss',     color:0xdc2626, cost:600, atk:1.40, spd:1.05 }
+];
+
+const ARENAS = [
+  'Underground Pit','City Rooftop','Ancient Temple','Tournament Stadium',
+  'Abandoned Warehouse','Japanese Village','Desert Battlefield','Futuristic Grid'
+];
+const MODES = ['story','arcade','1v1','survival','training'];
+
+const save = JSON.parse(localStorage.getItem('ufrl_save') || 'null') || {
+  coins: 200, wins: 0, unlocked: ['kenji','brutus'], atkLv: 1, hpLv: 1, skinAlt: false
+};
+const persist = () =>
